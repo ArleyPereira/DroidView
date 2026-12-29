@@ -512,15 +512,18 @@ final class MirrorSession: Identifiable {
     // MARK: Prévia do screenshot (copiar / salvar / cancelar)
 
     func copyPendingScreenshot() {
-        guard let shot = pendingScreenshot else { return }
-        NSPasteboard.general.clearContents()
-        if let png = shot.data {
-            let item = NSPasteboardItem()
-            item.setData(png, forType: .png)
-            NSPasteboard.general.writeObjects([item, shot.image])
-        } else {
-            NSPasteboard.general.writeObjects([shot.image])
+        guard let shot = pendingScreenshot, let png = shot.pngData() else { return }
+        // Um único item: cada item extra vira mais um arquivo ao colar no Finder.
+        let item = NSPasteboardItem()
+        // Só com os dados, o Finder cola o TIFF que o macOS sintetiza a partir do PNG.
+        // Com a URL de um arquivo real, ele copia o próprio .png.
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(shot.suggestedName)
+        if (try? png.write(to: url, options: .atomic)) != nil {
+            item.setString(url.absoluteString, forType: .fileURL)
         }
+        item.setData(png, forType: .png)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects([item])
         pendingScreenshot = nil
         toast = Toast(icon: "doc.on.doc", message: "Screenshot copiado")
     }
